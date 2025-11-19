@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kontrol LED ESP32 dengan Login Firebase</title>
+
+    <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-auth.js"></script> 
+    <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-database.js"></script>
+
+    <style>
+        body { 
+            font-family: sans-serif; text-align: center; margin-top: 50px; 
+            background-color: #f4f4f9; color: #333;
+        }
+        .status-box { 
+            padding: 25px; border-radius: 12px; margin: 30px auto; 
+            width: 80%; max-width: 350px; font-size: 1.5em; font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        .ON { background-color: #4CAF50; color: white; }
+        .OFF { background-color: #f44336; color: white; }
+        input, button { 
+            padding: 10px; margin: 5px; border-radius: 5px; border: 1px solid #ccc;
+        }
+        #btn-login { background-color: #3498db; color: white; border: none; }
+        #btn-on { background-color: #4CAF50; color: white; border: none; }
+        #btn-off { background-color: #f44336; color: white; border: none; }
+    </style>
+</head>
+<body>
+
+    <div id="login-section">
+        <h2>🔑 Login untuk Mengontrol LED</h2>
+        <input type="email" id="user-email" placeholder="abc@gmail.com">
+        <input type="password" id="user-password" placeholder="Password (00000000)">
+        <button id="btn-login">Login</button>
+        <p id="login-message" style="color: red;"></p>
+    </div>
+    
+    <div id="control-section" style="display: none;">
+        <h1>💡 Kontrol LED ESP32 Jarak Jauh</h1>
+        <div id="led-status" class="status-box OFF">
+            Status: Menunggu Data
+        </div>
+        <button id="btn-on">NYALAKAN LED (ON)</button>
+        <button id="btn-off">MATIKAN LED (OFF)</button>
+    </div>
+
+    <script>
+        // Ganti dengan konfigurasi dari Firebase Console Anda
+        const firebaseConfig = {
+            apiKey: "AIzaSyB9_gJnSxelpwzotywWhlXyFwILDmoWlTY", // <-- Salin dari gambar Anda
+            authDomain: "esp32-d1987.firebaseapp.com",
+            databaseURL: "https://esp32-d1987-default-rtdb.europe-west1.firebasedatabase.app", 
+            projectId: "esp32-d1987", 
+            storageBucket: "esp32-d1987.appspot.com",
+            messagingSenderId: "292490774424",
+            appId: "1:292490774424:web:1715a705fe1cdc058d4ded"
+        };
+        
+        // Inisialisasi Firebase
+        firebase.initializeApp(firebaseConfig);
+
+        const auth = firebase.auth();
+        const database = firebase.database();
+        const ledRef = database.ref('ledStatus/control'); 
+
+        // Mendapatkan elemen HTML
+        const loginSection = document.getElementById('login-section');
+        const controlSection = document.getElementById('control-section');
+        const userEmail = document.getElementById('user-email');
+        const userPassword = document.getElementById('user-password');
+        const btnLogin = document.getElementById('btn-login');
+        const loginMessage = document.getElementById('login-message');
+        const statusElement = document.getElementById('led-status');
+        const btnOn = document.getElementById('btn-on');
+        const btnOff = document.getElementById('btn-off');
+
+        // Fungsi untuk memulai kontrol (dipanggil setelah login berhasil)
+        function startLedControl() {
+            loginSection.style.display = 'none';
+            controlSection.style.display = 'block';
+
+            // Fungsi untuk mengirim perintah
+            const setLed = (value) => {
+                ledRef.set(value)
+                    .catch((error) => {
+                        console.error("Gagal mengirim perintah:", error);
+                        alert("Gagal mengirim perintah. Pastikan Anda sudah login.");
+                    });
+            };
+
+            // Listener Tombol Kontrol
+            btnOn.addEventListener('click', () => setLed(1)); 
+            btnOff.addEventListener('click', () => setLed(0)); 
+
+            // Listener Status Realtime
+            ledRef.on('value', (snapshot) => {
+                const status = snapshot.val();
+                if (status === 1) {
+                    statusElement.textContent = "Status: NYALA";
+                    statusElement.className = "status-box ON";
+                } else if (status === 0) {
+                    statusElement.textContent = "Status: MATI";
+                    statusElement.className = "status-box OFF";
+                }
+            });
+        }
+
+        // Listener Tombol Login
+        btnLogin.addEventListener('click', () => {
+            const email = userEmail.value;
+            const password = userPassword.value;
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then(() => {
+                    loginMessage.textContent = "Login Berhasil!";
+                    startLedControl(); // Mulai kontrol setelah login
+                })
+                .catch((error) => {
+                    loginMessage.textContent = `Login Gagal: ${error.message}`;
+                    console.error("Kesalahan Login:", error.code);
+                });
+        });
+
+        // Cek status auth saat pertama kali memuat (jika sudah login sebelumnya)
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                // Pengguna sudah login, langsung mulai kontrol
+                startLedControl();
+            }
+        });
+    </script>
+</body>
+</html>
